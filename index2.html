@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>로봇공학 입문: 기구학과 변환 행렬</title>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css" />
+    
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --text-main: #ffffff;
+            --text-muted: #b0b0b0;
+            --highlight: #00e5ff;
+            --bg-color: #050505;
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        html, body {
+            overflow-x: hidden; background-color: var(--bg-color);
+            color: var(--text-main); scroll-behavior: smooth;
+        }
+
+        /* 배경 효과 */
+        .bg-layer {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -2; background: radial-gradient(circle at 50% 50%, #1a1a2e 0%, #050505 80%);
+        }
+        .blue-aura {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 120vw; height: 120vh;
+            background: radial-gradient(circle, rgba(0, 229, 255, 0.07) 0%, transparent 60%);
+            z-index: -1; pointer-events: none;
+            animation: pulseAura 8s infinite alternate ease-in-out;
+        }
+        @keyframes pulseAura {
+            0% { opacity: 0.2; transform: translate(-50%, -50%) scale(0.8); }
+            50% { opacity: 0.7; transform: translate(-50%, -50%) scale(1.1); }
+            100% { opacity: 0.2; transform: translate(-50%, -50%) scale(0.9); }
+        }
+
+        /* 내비게이션 바 */
+        nav {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 1000px; padding: 15px 30px; border-radius: 50px;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 1000; transition: all 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+            background: rgba(20, 20, 30, 0.9); border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        nav.scrolled {
+            background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border); box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            top: 15px; width: 85%;
+        }
+        nav .logo {
+            font-size: 1.2rem; font-weight: 800; color: var(--text-main); text-decoration: none;
+        }
+        nav .logo span { color: var(--text-muted); font-size: 0.75rem; margin-left: 10px; font-weight: 400; }
+        .desktop-menu { display: none; list-style: none; gap: 20px; }
+        @media (min-width: 992px) {
+            .desktop-menu { display: flex; }
+            .desktop-menu a { color: var(--text-main); text-decoration: none; font-size: 0.9rem; transition: color 0.3s; }
+            .desktop-menu a:hover { color: var(--highlight); }
+            .hamburger { display: none !important; }
+        }
+
+        /* 햄버거 & 모바일 사이드바 */
+        .hamburger { display: flex; flex-direction: column; gap: 5px; cursor: pointer; z-index: 1002; }
+        .hamburger span { width: 24px; height: 2px; background-color: var(--text-main); transition: all 0.3s ease; border-radius: 2px; }
+        .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+        .hamburger.open span:nth-child(2) { opacity: 0; }
+        .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+        
+        .mobile-sidebar {
+            position: fixed; top: 0; right: 0; width: 280px; height: 100vh;
+            background: var(--glass-bg); backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-right: none;
+            border-radius: 40px 0 0 40px; z-index: 1001; padding-top: 100px;
+            display: flex; flex-direction: column; pointer-events: none;
+            clip-path: circle(0px at calc(100% - 40px) 40px); transition: clip-path 0.7s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .mobile-sidebar.open { clip-path: circle(150% at calc(100% - 40px) 40px); pointer-events: auto; }
+        .mobile-menu { list-style: none; display: flex; flex-direction: column; gap: 25px; padding: 0 40px; }
+        .mobile-menu li { opacity: 0; transform: translateY(20px); transition: opacity 0.4s ease, transform 0.4s ease; }
+        .mobile-sidebar.open .mobile-menu li { opacity: 1; transform: translateY(0); }
+        .mobile-menu a { color: var(--text-muted); text-decoration: none; font-size: 1.2rem; font-weight: 500; }
+        
+        .sidebar-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.6); z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+        .sidebar-overlay.open { opacity: 1; pointer-events: auto; }
+
+        /* 레이아웃 & 글래스모피즘 */
+        section { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 100px 20px; position: relative; }
+        .container { width: 100%; max-width: 1100px; opacity: 0; transform: translateY(80px); transition: all 1.2s cubic-bezier(0.25, 1, 0.5, 1); }
+        section.active .container { opacity: 1; transform: translateY(0); }
+        
+        .glass-card { background: var(--glass-bg); backdrop-filter: blur(20px); border: 1px solid var(--glass-border); border-radius: 30px; padding: 60px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); position: relative; overflow: hidden; }
+        
+        /* 텍스트 스타일 */
+        .label { font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--highlight); margin-bottom: 15px; display: block; }
+        h1 { font-size: 4rem; font-weight: 800; line-height: 1.2; margin-bottom: 30px; background: linear-gradient(to right, #ffffff, #888888); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        h2 { font-size: 2.5rem; font-weight: 700; margin-bottom: 25px; }
+        h3 { font-size: 1.5rem; margin-bottom: 15px; color: #fff; }
+        p { font-size: 1.1rem; line-height: 1.7; color: var(--text-muted); margin-bottom: 20px; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; }
+        .feature-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 30px; border-radius: 20px; transition: transform 0.3s; }
+        .feature-box:hover { transform: translateY(-10px); background: rgba(255,255,255,0.05); }
+        
+        /* 수식 및 시각화 전용 스타일 */
+        .math-box { background: rgba(0,0,0,0.4); padding: 20px; border-radius: 15px; border: 1px solid rgba(0, 229, 255, 0.2); margin-bottom: 20px; overflow-x: auto; text-align: center; }
+        .diagram-container { display: flex; justify-content: center; align-items: center; padding: 20px; background: rgba(0,0,0,0.2); border-radius: 15px; margin-top: 20px; }
+        
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; } h2 { font-size: 2rem; }
+            .grid-2 { grid-template-columns: 1fr; } .glass-card { padding: 40px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-layer"></div>
+    <div class="blue-aura"></div> 
+
+    <svg width="0" height="0">
+        <defs>
+            <marker id="arrow-red" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff4444" />
+            </marker>
+            <marker id="arrow-green" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#44ff44" />
+            </marker>
+            <marker id="arrow-blue" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#4444ff" />
+            </marker>
+        </defs>
+    </svg>
+
+    <nav id="navbar">
+        <a href="#" class="logo">ADK <span>로봇공학 입문</span></a>
+        <ul class="desktop-menu">
+            <li><a href="#intro">소개</a></li>
+            <li><a href="#matrix-definition">행렬의 정의</a></li>
+            <li><a href="#definition">로봇의 정의</a></li>
+            <li><a href="#kinematics">공간과 벡터</a></li>
+            <li><a href="#transform">이동과 회전</a></li>
+            <li><a href="#matrix">동차 변환 행렬</a></li>
+            <li><a href="#exploration">추가 탐구</a></li>
+        </ul>
+        <div class="hamburger" id="hamburger">
+            <span></span><span></span><span></span>
+        </div>
+    </nav>
+
+    <div class="mobile-sidebar" id="mobile-sidebar">
+        <ul class="mobile-menu">
+            <li><a href="#intro">소개</a></li>
+            <li><a href="#matrix-definition">행렬의 정의</a></li>
+            <li><a href="#definition">로봇의 정의</a></li>
+            <li><a href="#kinematics">공간과 벡터</a></li>
+            <li><a href="#transform">이동과 회전</a></li>
+            <li><a href="#matrix">동차 변환 행렬</a></li>
+            <li><a href="#exploration">추가 탐구</a></li>
+            
+        </ul>
+    </div>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <section id="intro" style="text-align: center;">
+        <div class="container">
+            <span class="label">Introduction to Robotics</span>
+            <h1>행렬, 로봇 공학의 시작.</h1>
+            <p>공간 표시부터 동차 변환 행렬까지, 로봇의 움직임을 수학적으로 해석하다.</p>
+        </div>
+    </section>
+
+     <section id="matrix-definition">
+            <div class="container">
+        <div class="glass-card">
+            <span class="label">Definition</span>
+            <h2>행렬과 행렬식의 이해</h2>
+         <p>행렬은 <strong>"직사각형 또는 정사각형의 형태로 원소들을 배열해 놓은 것"</strong>입니다. 행렬을 나타내는 데는 여러 가지 방법이 있으며 주로 네모 형태의 괄호를 사용합니다.</p>
+            
+           <h3 style="color: var(--highlight);">행렬과 행렬식의 구분</h3>
+         <ul style="color: var(--text-muted); line-height: 2; padding-left: 20px;">
+                <li><strong>행렬:</strong> n행 m열의 수 혹은 원소들의 배열이며 자체적인 값을 갖지 않는다.</li>
+                <li><strong>행렬식:</strong> n행 n열의 수 혹은 원소들의 배열(항상 정사각형)이며 하나의 스칼라 값으로 계산된다는 특징을 가진다.</li>
+         </ul>
+         
+         <h3 style="color: var(--highlight);">행렬의 특징 및 종류</h3>
+         <ul style="color: var(--text-muted); line-height: 2; padding-left: 20px;">
+                <li><strong>행렬의 차수:</strong> 행렬의 차수는 행의 수와 열의 수를 나타내며 3개의 행과 3개의 열을 가지는 행렬을 3×3 행렬이라고 한다.</li>
+                <li><strong>정방행렬:</strong> 행과 열의 수가 같은 행렬을 말한다.</li>
+                <li><strong>행행렬:</strong> 하나의 행과 하나 이상의 열을 갖는 행렬, 즉 1×n 행렬(n&gt;1)을 말하며 행벡터라고도 한다.</li>
+                <li><strong>열행렬:</strong> 하나의 열과 하나 이상의 행을 갖는 행렬, 즉 m×1 행렬(m&gt;1)을 말하며 열벡터라고도 한다.</li>
+                <li><strong>대각행렬:</strong> 모든 i≠j에 대해 a<sub>ij</sub>=0인 행렬, 즉 주대각선 성분을 제외한 모든 원소가 0인 행렬을 말한다.</li>
+                <li><strong>단위행렬:</strong> i≠j에 대한 원소가 0이고 모든 주대각(i=j) 원소가 1인 대각행렬을 말하며, 주로 I로 나타낸다.</li>
+                <li><strong>영행렬:</strong> 모든 원소가 0인 행렬을 말하며, 주로 O로 나타낸다.</li>
+                <li><strong>대칭행렬:</strong> 모든 i와 j에 대해 a<sub>ij</sub>=a<sub>ji</sub>인 행렬을 말한다. 즉, 주대각선을 기준으로 대칭이며 행과 열을 맞바꾼 전치행렬이 원래 행렬과 같은 성질이 있다.</li>
+            </ul>
+        
+           <h3 style="color: var(--highlight);">행렬식과 역행렬 관련 핵심 개념</h3>
+          <p style="color: var(--text-muted); margin-bottom: 10px; padding-left: 5px;">
+               ※ 아래 개념은 기준 예시 행렬 A = [[1, 0, 2], [2, -1, 3], [4, 1, 8]]을 바탕으로 작성되었습니다.
+          </p>
+         <ul style="color: var(--text-muted); line-height: 2; padding-left: 20px;">
+                <li><strong>행렬식 (Determinant):</strong> 정사각행렬의 특성을 하나의 숫자로 표현한 값으로 det(A) 또는 |A|로 표기한다. (예시 행렬 A의 행렬식 값: det(A) = 1)</li>
+             <li><strong>소행렬식 (Minor):</strong> 특정 원소 a<sub>ij</sub>가 포함된 i번째 행과 j번째 열을 제외하고 남은 원소들로 만든 행렬식(M<sub>ij</sub>)이다. (예: 원소 a<sub>11</sub>의 소행렬식 M<sub>11</sub> = (-1)×8 - 3×1 = -11)</li>
+             <li><strong>여인수 (Cofactor):</strong> 소행렬식에 격자 형태의 부호를 반영한 값으로, 공식은 C<sub>ij</sub> = (-1)<sup>i+j</sup>M<sub>ij</sub> 이다. (예: 원소 a<sub>11</sub>의 여인수 C<sub>11</sub> = -11, 원소 a<sub>12</sub>의 여인수 C<sub>12</sub> = -4)</li>
+             <li><strong>정칙행렬 (Non-singular Matrix):</strong> 행렬식 값이 0이 아니어서 역행렬이 존재하는 행렬이다. 예시 행렬 A는 det(A) = 1 이므로 정칙행렬에 해당한다.</li>
+             <li><strong>비정칙행렬 (Singular Matrix):</strong> 행렬식 값이 0이어서 역행렬이 존재하지 않는 특이행렬이다. (예: 행렬 B = [[1, 2, 3], [2, 4, 6], [1, 0, 1]] 은 2행이 1행의 배수이므로 det(B) = 0인 비정칙행렬이다.)</li>
+             <li><strong>수반행렬 (Adjugate Matrix):</strong> 모든 원소의 여인수(C<sub>ij</sub>)들로 이루어진 행렬을 구한 뒤, 이를 전치(행과 열을 변경)시킨 행렬(adj(A))이다. 예시 행렬 A의 수반행렬은 [[-11, 2, 2], [-4, 0, 1], [6, -1, -1]] 이며, 역행렬 공식인 A<sup>-1</sup> = (1/det(A)) × adj(A)를 계산할 때 핵심 축이 된다.</li>
+         </ul>
+     </div>
+    </div>
+    </div>
+    </section>
+
+    <section id="definition">
+        <div class="container">
+            <div class="glass-card">
+                <span class="label">Definition & Ethics</span>
+                <h2>로봇이란 무엇인가?</h2>
+                <p>로봇은 <strong>"인간과 같이 운동 기능과 지능을 종합적으로 갖춘 범용의 기계"</strong>로 정의됩니다. 어원은 체코어의 강제 노동을 뜻하는 'Robota'에서 유래했으며, 1921년 카렐 차펙의 희곡 'R.U.R'에서 처음 사용되었습니다.</p>
+                <div class="feature-box" style="margin-top: 30px;">
+                    <h3 style="color: var(--highlight);">로봇의 윤리 헌장 (아이작 아시모프 3원칙)</h3>
+                    <ul style="color: var(--text-muted); line-height: 2; padding-left: 20px;">
+                        <li><strong>제 1원칙:</strong> 로봇은 인간을 해쳐서는 안 되며 위험에 처해있는 인간을 방관해서도 안 된다.</li>
+                        <li><strong>제 2원칙:</strong> 로봇은 제 1원칙에 위배되지 않는 한 인간의 명령에 복종해야 한다.</li>
+                        <li><strong>제 3원칙:</strong> 로봇은 상위 원칙에 위배되지 않는 한 자기 자신을 보호해야 한다.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="kinematics">
+        <div class="container">
+            <div class="glass-card">
+                <span class="label">Spatial Description</span>
+                <h2>공간상의 벡터와 방위 표시</h2>
+                <div class="grid-2">
+                    <div>
+                        <h3>공간에서의 한 점 (벡터)</h3>
+                        <p>벡터는 시작점과 끝점의 좌표로 표현됩니다. 점 A에서 시작하여 점 B에서 끝나는 벡터 P는 다음과 같이 각 축의 방향 벡터 \(i, j, k\)를 사용하여 나타냅니다.</p>
+                        <div class="math-box">
+                            $$ P = (B_x - A_x)\hat{i} + (B_y - A_y)\hat{j} + (B_z - A_z)\hat{k} $$
+                            $$ P = \begin{bmatrix} p_x \\ p_y \\ p_z \end{bmatrix} $$
+                        </div>
+                    </div>
+                    <div>
+                        <h3>기준 좌표계 (Frame)</h3>
+                        <p>물체의 방위(Orientation)를 표시하기 위해 물체에 좌표계를 부착하고 기준 좌표계와 비교합니다. 이 세 벡터는 서로 수직이며 행렬로 표현됩니다.</p>
+                        <div class="math-box" style="font-size: 0.95rem;">
+                            \( n \) (수직/Normal) &nbsp;|&nbsp; \( o \) (회전/Orientation) &nbsp;|&nbsp; \( a \) (접근/Approach)
+                            $$ F = \begin{bmatrix} n_x & o_x & a_x \\ n_y & o_y & a_y \\ n_z & o_z & a_z \end{bmatrix} $$
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="diagram-container">
+                    <svg width="300" height="250" viewBox="0 0 300 250">
+                        <line x1="150" y1="180" x2="250" y2="180" stroke="#ff4444" stroke-width="3" marker-end="url(#arrow-red)"/>
+                        <text x="260" y="185" fill="#ff4444" font-weight="bold">X (Approach, a)</text>
+                        
+                        <line x1="150" y1="180" x2="60" y2="230" stroke="#44ff44" stroke-width="3" marker-end="url(#arrow-green)"/>
+                        <text x="10" y="245" fill="#44ff44" font-weight="bold">Y (Orientation, o)</text>
+                        
+                        <line x1="150" y1="180" x2="150" y2="60" stroke="#4444ff" stroke-width="3" marker-end="url(#arrow-blue)"/>
+                        <text x="135" y="45" fill="#4444ff" font-weight="bold">Z (Normal, n)</text>
+                        
+                        <circle cx="150" cy="180" r="5" fill="#fff" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="transform">
+        <div class="container">
+            <div class="glass-card">
+                <span class="label">Translation & Rotation</span>
+                <h2>순수 이동과 순수 회전</h2>
+                <p>로봇 매니퓰레이터의 움직임은 기준 좌표계에 대한 목표 좌표계의 <strong>이동(Translation)</strong>과 <strong>회전(Rotation)</strong>의 조합으로 계산됩니다.</p>
+                
+                <div class="grid-2">
+                    <div class="feature-box">
+                        <h3 style="color: var(--highlight);">순수 이동 (Pure Translation)</h3>
+                        <p>회전 없이 단순히 원점의 위치만 변하는 경우입니다. 기존 벡터 \(P\)에 이동 변위 벡터 \(D\)를 더하여 표현합니다.</p>
+                        <div class="math-box">
+                            $$ P_{new} = P_{old} + D $$
+                            $$ \begin{bmatrix} p_x' \\ p_y' \\ p_z' \end{bmatrix} = \begin{bmatrix} p_x \\ p_y \\ p_z \end{bmatrix} + \begin{bmatrix} d_x \\ d_y \\ d_z \end{bmatrix} $$
+                        </div>
+                    </div>
+                    
+                    <div class="feature-box">
+                        <h3 style="color: var(--highlight);">순수 회전 (Pure Rotation)</h3>
+                        <p>비행기의 <strong>Roll(X축 회전), Pitch(Y축 회전), Yaw(Z축 회전)</strong>처럼 원점은 고정된 상태에서 좌표축만 회전하는 경우입니다.</p>
+                        <div class="math-box" style="font-size: 0.85rem;">
+                            Z축 기준 회전(Yaw, \(\theta\)):
+                            $$ R_z(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta & 0 \\ \sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{bmatrix} $$
+                            X축 기준 회전(Roll, \(\phi\)):
+                            $$ R_x(\phi) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\phi & -\sin\phi \\ 0 & \sin\phi & \cos\phi \end{bmatrix} $$
+                            Y축 기준 회전(Pitch, \(\theta\)):
+                            $$ R_y(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix} $$
+                        </div>
+                    </div>
+                </div>
+
+                <div class="interactive-demo feature-box" style="margin-top: 40px;">
+                    <h3 style="color: var(--highlight); text-align: center; margin-bottom: 20px;">3D 시뮬레이션: 비행기 운동성(Kinematics) 조작</h3>
+                    
+                    <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+                        <div id="canvas-container" style="flex: 1; min-width: 300px; height: 350px; background: rgba(0,0,0,0.5); border-radius: 15px; border: 1px solid var(--glass-border); overflow: hidden; position: relative;">
+                            </div>
+                        
+                        <div style="flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 20px;">
+                            <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 15px;">
+                                <h4 style="margin-bottom: 15px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">순수 회전 (각도 조절)</h4>
+                                <div style="display: flex; flex-direction: column; gap: 10px;">
+                                    <label>Roll (X축 회전 - 빨강): <span id="val-roll">0</span>°</label>
+                                    <input type="range" id="slider-roll" min="-180" max="180" value="0">
+                                    
+                                    <label>Pitch (Y축 회전 - 초록): <span id="val-pitch">0</span>°</label>
+                                    <input type="range" id="slider-pitch" min="-180" max="180" value="0">
+                                    
+                                    <label>Yaw (Z축 회전 - 파랑): <span id="val-yaw">0</span>°</label>
+                                    <input type="range" id="slider-yaw" min="-180" max="180" value="0">
+                                </div>
+                            </div>
+
+                            <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 15px;">
+                                <h4 style="margin-bottom: 15px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px;">순수 이동 (위치 조절)</h4>
+                                <div style="display: flex; flex-direction: column; gap: 10px;">
+                                    <label>X축 이동: <span id="val-x">0</span></label>
+                                    <input type="range" id="slider-x" min="-10" max="10" value="0" step="0.5">
+                                    
+                                    <label>Y축 이동: <span id="val-y">0</span></label>
+                                    <input type="range" id="slider-y" min="-10" max="10" value="0" step="0.5">
+                                    
+                                    <label>Z축 이동: <span id="val-z">0</span></label>
+                                    <input type="range" id="slider-z" min="-10" max="10" value="0" step="0.5">
+                                </div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.4); padding: 20px; border-radius: 15px; margin-top: 20px;">
+                                <h4 style="color: var(--highlight); margin-bottom: 10px;">현재 실시간 동차 변환 행렬 [T]</h4>
+                               <div id="matrix-display" style="font-family: monospace; text-align: center; font-size: 1.1rem; line-height: 1.5;">
+                                 </div>
+                            </div>
+                            <button id="btn-reset" style="padding: 12px; border-radius: 10px; background: var(--highlight); color: #000; font-weight: bold; border: none; cursor: pointer; transition: 0.3s;">초기화 (Reset)</button>
+                        </div>
+                    </div>
+
+                    <div style="width: 100%; height: 300px; margin-top: 30px; background: rgba(0,0,0,0.3); border-radius: 15px; padding: 20px;">
+                        <canvas id="kinematics-chart"></canvas>
+                    </div>
+                </div>
+                </div>
+        </div>
+    </section>
+
+    <section id="matrix">
+        <div class="container">
+            <div class="glass-card">
+                <span class="label">Kinematics Core</span>
+                <h2>동차 변환 행렬 (Homogeneous Matrix)</h2>
+                <p>로봇 공학에서는 회전(\(3\times3\) 행렬)과 이동(\(3\times1\) 벡터)을 덧셈과 곱셈이 혼재된 형태가 아니라, <strong>하나의 곱셈 연산</strong>으로 통합하여 계산하기 위해 <strong>\(4 \times 4\) 크기의 동차 변환 행렬(Homogeneous Transformation Matrix)</strong>을 사용합니다.</p>
+                
+                <div class="math-box" style="margin: 30px 0; padding: 30px;">
+                    $$ T = \begin{bmatrix} R_{3 \times 3} & P_{3 \times 1} \\ 0_{1 \times 3} & 1 \end{bmatrix} = \begin{bmatrix} n_x & o_x & a_x & P_x \\ n_y & o_y & a_y & P_y \\ n_z & o_z & a_z & P_z \\ 0 & 0 & 0 & 1 \end{bmatrix} $$
+                </div>
+
+                <div class="grid-2">
+                    <div class="feature-box">
+                        <h3>행렬의 구성 요소</h3>
+                        <ul style="list-style: none; line-height: 1.8; color: var(--text-muted);">
+                            <li><strong style="color:#fff;">R (Rotation):</strong> 방향을 나타내는 \(3 \times 3\) 회전 행렬</li>
+                            <li><strong style="color:#fff;">P (Position):</strong> 위치를 나타내는 \(3 \times 1\) 이동 벡터</li>
+                            <li><strong style="color:#fff;">Perspective & Scale:</strong> 하단의 \([0, 0, 0, 1]\)은 크기 변환 및 연산 통합을 위한 더미 값</li>
+                        </ul>
+                    </div>
+                    <div class="feature-box">
+                        <h3>행렬 연산의 중요성</h3>
+                        <p>이 행렬을 사용하면 다관절 로봇(Manipulator)의 각 조인트 변환 행렬을 \( T_1 \times T_2 \times T_3 \dots \) 와 같이 연속적으로 곱하기만 하면 베이스(Base)에서 로봇 팔 끝단(End-Effector)까지의 최종 위치와 방향을 한 번에 도출할 수 있습니다. (정기구학)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="reference" style="min-height: auto; padding-top: 0;">
+        <div class="container">
+            <div class="glass-card">
+                <span class="label">Reference</span>
+                <h2>참고 도서</h2>
+                <ul style="list-style-type: square; color: var(--text-muted); line-height: 2; padding-left: 20px; font-size: 1.1rem;">
+                    <li><strong>로봇공학 입문(3판)</strong> - 저자: 정용욱, 정구섭 지음 / 출판사: GS 인터비전</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section id="exploration">
+        <div class="container">
+            <div class="glass-card">
+                <span class="label">Future Exploration</span>
+                <h2>향후 추가 탐구 계획</h2>
+                <p>본 시뮬레이션과 공간 수학 이론을 바탕으로, 실제 산업용 로봇 제어에 필요한 심화 주제를 선정하여 후속 탐구를 진행하고자 합니다.</p>
+                
+                <div class="grid-2">
+                    <div class="feature-box">
+                        <span style="font-size: 2rem; margin-bottom: 10px; display: block;">🤖</span>
+                        <h3 style="color: var(--highlight);">1. 역기구학(Inverse Kinematics) 메커니즘 분석</h3>
+                        <p style="font-size: 0.95rem; margin-bottom: 0;">현재 구현된 정기구학(관절 각도 $\rightarrow$ 끝단 위치 계산)과 반대로, 로봇 팔의 끝단 목표 위치가 주어졌을 때 각 관절의 각도를 역산하는 삼각함수식 및 수치해석적 접근법(Newton-Raphson법 등)을 탐구할 계획입니다.</p>
+                    </div>
+                    
+                    <div class="feature-box">
+                        <span style="font-size: 2rem; margin-bottom: 10px; display: block;">🧭</span>
+                        <h3 style="color: var(--highlight);">2. 짐벌 락(Gimbal Lock)과 사원수(Quaternion)</h3>
+                        <p style="font-size: 0.95rem; margin-bottom: 0;">현재 사용 중인 Roll-Pitch-Yaw(오일러 각) 방식에서 특정 각도가 되었을 때 자유도 하나가 상실되는 '짐벌 락' 현상의 한계를 수학적으로 증명하고, 이를 극복하기 위해 4차원 복소수 공간을 활용하는 <strong>사원수(Quaternion)</strong> 표현법을 시뮬레이션에 도입해 보고자 합니다.</p>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-top: 20px;">
+                    <div class="feature-box">
+                        <span style="font-size: 2rem; margin-bottom: 10px; display: block;">📐</span>
+                        <h3 style="color: var(--highlight);">3. D-H 파라미터를 활용한 다관절 로봇 확장</h3>
+                        <p style="font-size: 0.95rem; margin-bottom: 0;">단일 물체(비행기)의 변환을 넘어, 여러 개의 링크와 관절이 연속적으로 연결된 다관절 로봇 팔(Robot Arm)을 구현하기 위해 로봇공학 표준 규격인 <strong>Denavit-Hartenberg(D-H) 파라미터</strong> 설정법을 학습하고 행렬 체인을 시각화하는 탐구를 기획 중입니다.</p>
+                    </div>
+                    
+                    <div class="feature-box">
+                        <span style="font-size: 2rem; margin-bottom: 10px; display: block;">🎯</span>
+                        <h3 style="color: var(--highlight);">4. 경로 계획(Path Planning) 알고리즘 연계</h3>
+                        <p style="font-size: 0.95rem; margin-bottom: 0;">로봇이 시작 지점의 동차 변환 행렬에서 목표 지점의 행렬까지 장애물을 피해 안전하게 이동할 수 있도록, A* 알고리즘이나 RRT(Rapidly-exploring Random Tree) 알고리즘을 3차원 공간 시뮬레이션 상에 결합하는 연구를 진행하고 싶습니다.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="contact">
+        <div class="container">
+            <div class="glass-card" style="text-align: center;">
+                <span class="label">Contact</span>
+                <h2>문의 및 연락처</h2>
+                <p style="margin-bottom: 40px;">프로젝트나 기술 문의에 대한 사항이 있으시면 아래 연락처로 확인해 주세요.</p>
+                <div style="display: inline-block; text-align: left; background: rgba(255,255,255,0.03); padding: 40px; border-radius: 20px; border: 1px solid var(--glass-border);">
+                    <p style="margin-bottom: 15px; color: #fff;"><strong>대륜고등학교 2학년 1반 15번 안도경</strong></p>
+                    <p style="margin-bottom: 15px; color: #fff;"><strong>이메일 :</strong> andogyeong090612@gmail.com</p>
+                    <p style="margin-bottom: 0; color: #fff;"><strong>연락처 :</strong> 010-7613-7992</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // 기존 네비게이션 및 스크롤 로직 유지
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) navbar.classList.add('scrolled');
+            else navbar.classList.remove('scrolled');
+        });
+
+        const hamburger = document.getElementById('hamburger');
+        const sidebar = document.getElementById('mobile-sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
+        const mobileLinks = document.querySelectorAll('.mobile-menu li a');
+
+        function toggleMobileMenu() {
+            hamburger.classList.toggle('open');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('open');
+        }
+
+        hamburger.addEventListener('click', toggleMobileMenu);
+        overlay.addEventListener('click', toggleMobileMenu);
+
+        mobileLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                if (sidebar.classList.contains('open')) toggleMobileMenu();
+            });
+        });
+
+        const sections = document.querySelectorAll('section');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) entry.target.classList.add('active');
+            });
+        }, { threshold: 0.25 });
+
+        sections.forEach(section => observer.observe(section));
+
+        window.onload = () => {
+            if(sections.length > 0) sections[0].classList.add('active');
+            if (window.scrollY > 50) navbar.classList.add('scrolled');
+            
+            // Three.js 및 Chart.js 초기화 실행
+            init3DAndCharts();
+        };
+
+        // --- 추가된 로직: Three.js 3D 비행기 및 Chart.js 연동 ---
+        function init3DAndCharts() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+
+            // 1. Three.js 설정
+            const scene = new THREE.Scene();
+            
+            // 카메라 설정 (원근 투영)
+            const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(20, 20, 20);
+            camera.lookAt(0, 0, 0);
+
+            // 렌더러 설정
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // 조명 설정
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 10);
+            scene.add(dirLight);
+
+            // X, Y, Z 축 도우미 (Red=X, Green=Y, Blue=Z)
+            const axesHelper = new THREE.AxesHelper(15);
+            scene.add(axesHelper);
+
+            // 비행기(Box 모델) 그룹 생성
+            const airplane = new THREE.Group();
+            
+            // 몸통 (Fuselage) - 파란색
+            const bodyGeo = new THREE.BoxGeometry(8, 2, 2);
+            const bodyMat = new THREE.MeshPhongMaterial({ color: 0x4444ff });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            airplane.add(body);
+
+            // 날개 (Wings) - 회색
+            const wingGeo = new THREE.BoxGeometry(2, 0.2, 12);
+            const wingMat = new THREE.MeshPhongMaterial({ color: 0xcccccc });
+            const wing = new THREE.Mesh(wingGeo, wingMat);
+            wing.position.set(1, 0, 0);
+            airplane.add(wing);
+
+            // 꼬리 (Tail) - 회색
+            const tailGeo = new THREE.BoxGeometry(1.5, 2, 0.5);
+            const tail = new THREE.Mesh(tailGeo, wingMat);
+            tail.position.set(-3, 1, 0);
+            airplane.add(tail);
+
+            scene.add(airplane);
+
+            // 반응형 리사이즈 처리
+            window.addEventListener('resize', () => {
+                if (container.clientWidth > 0) {
+                    camera.aspect = container.clientWidth / container.clientHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(container.clientWidth, container.clientHeight);
+                }
+            });
+
+            // 2. Chart.js 설정
+            const ctx = document.getElementById('kinematics-chart').getContext('2d');
+            Chart.defaults.color = '#b0b0b0';
+            Chart.defaults.font.family = "'Pretendard', sans-serif";
+            
+            const kinematicsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Roll (X회전)', 'Pitch (Y회전)', 'Yaw (Z회전)', 'X 이동', 'Y 이동', 'Z 이동'],
+                    datasets: [{
+                        label: '변환 값 (회전: 각도, 이동: 좌표값x10)',
+                        data: [0, 0, 0, 0, 0, 0],
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.6)', // Red (X)
+                            'rgba(75, 192, 192, 0.6)', // Green (Y)
+                            'rgba(54, 162, 235, 0.6)', // Blue (Z)
+                            'rgba(255, 159, 64, 0.6)',
+                            'rgba(255, 205, 86, 0.6)',
+                            'rgba(153, 102, 255, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgb(255, 99, 132)',
+                            'rgb(75, 192, 192)',
+                            'rgb(54, 162, 235)',
+                            'rgb(255, 159, 64)',
+                            'rgb(255, 205, 86)',
+                            'rgb(153, 102, 255)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: -180,
+                            max: 180
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // 3. UI 슬라이더 및 이벤트 연동
+            const sliders = {
+                roll: document.getElementById('slider-roll'),
+                pitch: document.getElementById('slider-pitch'),
+                yaw: document.getElementById('slider-yaw'),
+                x: document.getElementById('slider-x'),
+                y: document.getElementById('slider-y'),
+                z: document.getElementById('slider-z')
+            };
+
+            const labels = {
+                roll: document.getElementById('val-roll'),
+                pitch: document.getElementById('val-pitch'),
+                yaw: document.getElementById('val-yaw'),
+                x: document.getElementById('val-x'),
+                y: document.getElementById('val-y'),
+                z: document.getElementById('val-z')
+            };
+
+        function updateTransforms() {
+             // 1. 슬라이더 값 가져오기
+           const r = parseFloat(sliders.roll.value);
+          const p = parseFloat(sliders.pitch.value);
+         const y = parseFloat(sliders.yaw.value);
+         const tx = parseFloat(sliders.x.value);
+          const ty = parseFloat(sliders.y.value);
+          const tz = parseFloat(sliders.z.value);
+
+           // [위치 변경] 2. 3D 비행기 데이터 조작을 먼저 수행
+          airplane.rotation.set(
+              THREE.MathUtils.degToRad(r), 
+              THREE.MathUtils.degToRad(p), 
+               THREE.MathUtils.degToRad(y)
+            );
+          airplane.position.set(tx, ty, tz);
+
+           // [위치 변경] 3. 조작된 데이터를 바탕으로 행렬 업데이트 및 추출
+              airplane.updateMatrix();
+           const m = airplane.matrix.elements; // 16개 배열 (열 기준)
+
+          // 4. 4x4 형태로 예쁘게 출력
+          document.getElementById('matrix-display').innerHTML = `
+            [ ${m[0].toFixed(2)}, ${m[4].toFixed(2)}, ${m[8].toFixed(2)}, ${m[12].toFixed(2)} ]<br>
+            [ ${m[1].toFixed(2)}, ${m[5].toFixed(2)}, ${m[9].toFixed(2)}, ${m[13].toFixed(2)} ]<br>
+            [ ${m[2].toFixed(2)}, ${m[6].toFixed(2)}, ${m[10].toFixed(2)}, ${m[14].toFixed(2)} ]<br>
+            [ 0.00, 0.00, 0.00, 1.00 ]
+           `;
+
+           // 5. 라벨 및 차트 업데이트 (기존 코드 유지)
+           labels.roll.innerText = r;
+            labels.pitch.innerText = p;
+           labels.yaw.innerText = y;
+          labels.x.innerText = tx;
+           labels.y.innerText = ty;
+           labels.z.innerText = tz;
+
+          kinematicsChart.data.datasets[0].data = [r, p, y, tx * 10, ty * 10, tz * 10];
+          kinematicsChart.update();
+        }
+
+            // 이벤트 리스너 등록
+            Object.values(sliders).forEach(slider => {
+                slider.addEventListener('input', updateTransforms);
+            });
+
+            // 초기화 버튼
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                Object.values(sliders).forEach(slider => slider.value = 0);
+                updateTransforms();
+            });
+
+            // 4. 애니메이션 루프
+            function animate() {
+                requestAnimationFrame(animate);
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
